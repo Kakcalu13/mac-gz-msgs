@@ -48,11 +48,11 @@ namespace cpp {
 void replaceAll(std::string &_src, const std::string &_oldValue,
   const std::string &_newValue)
 {
-    for (size_t i = 0; (i = _src.find(_oldValue, i)) != std::string::npos;)
-    {
-      _src.replace(i, _oldValue.length(), _newValue);
-      i += _newValue.length() - _oldValue.length() + 1;
-    }
+  for (size_t i = 0; (i = _src.find(_oldValue, i)) != std::string::npos;)
+  {
+    _src.replace(i, _oldValue.length(), _newValue);
+    i += _newValue.length() - _oldValue.length() + 1;
+  }
 }
 
 /////////////////////////////////////////////////
@@ -67,18 +67,22 @@ Generator::~Generator()
 
 /////////////////////////////////////////////////
 bool Generator::Generate(const FileDescriptor *_file,
-                               const std::string &/*_parameter*/,
-                               OutputDirectory *_generatorContext,
-                               std::string * /*_error*/) const
+                         const std::string &/*_parameter*/,
+                         OutputDirectory *_generatorContext,
+                         std::string * /*_error*/) const
 {
-  std::string headerFilename = _file->name();
+  std::string headerFilename(_file->name().data(), _file->name().size());
   std::string delim = ".proto";
   size_t pos = headerFilename.rfind(delim);
   headerFilename.replace(pos, delim.size(), ".pb.h");
 
-  std::string sourceFilename = _file->name();
+  std::string sourceFilename(_file->name().data(), _file->name().size());
   pos = sourceFilename.rfind(delim);
   sourceFilename.replace(pos, delim.size(), ".pb.cc");
+
+  std::string msgName(
+    _file->message_type(0)->name().data(),
+    _file->message_type(0)->name().size());
 
   // Inject code in the auto-generated header immediately following
   // the #include <google/protobuf/*.h> calls
@@ -143,8 +147,7 @@ bool Generator::Generate(const FileDescriptor *_file,
 
     // Call the IGN_REGISTER_STATIC_MSG macro
     std::string factory = "IGN_REGISTER_STATIC_MSG(\"ign_msgs.";
-    factory += _file->message_type(0)->name() + "\", " +
-      _file->message_type(0)->name() +")";
+    factory += msgName + "\", " + msgName + ")";
     printer.Print(factory.c_str(), "name", "includes");
   }
 
@@ -155,25 +158,22 @@ bool Generator::Generate(const FileDescriptor *_file,
         _generatorContext->OpenForInsert(headerFilename, "namespace_scope"));
     io::Printer printer(output.get(), '$');
 
-    // Define std::unique_ptr types for our messages
+    // Define std::unique_ptr / std::shared_ptr types for our messages
     std::string ptrTypes = "typedef std::unique_ptr<"
-      + _file->message_type(0)->name() + "> "
-      + _file->message_type(0)->name() + "UniquePtr;\n";
+      + msgName + "> "
+      + msgName + "UniquePtr;\n";
 
-    // Define const std::unique_ptr types for our messages
     ptrTypes += "typedef std::unique_ptr<const "
-      + _file->message_type(0)->name() + "> Const"
-      + _file->message_type(0)->name() + "UniquePtr;\n";
+      + msgName + "> Const"
+      + msgName + "UniquePtr;\n";
 
-    // Define std::shared_ptr types for our messages
     ptrTypes += "typedef std::shared_ptr<"
-      + _file->message_type(0)->name() + "> "
-      + _file->message_type(0)->name() + "SharedPtr;\n";
+      + msgName + "> "
+      + msgName + "SharedPtr;\n";
 
-    // Define const std::shared_ptr types for our messages
     ptrTypes += "typedef std::shared_ptr<const "
-      + _file->message_type(0)->name() + "> Const"
-      + _file->message_type(0)->name() + "SharedPtr;\n";
+      + msgName + "> Const"
+      + msgName + "SharedPtr;\n";
 
     printer.Print(ptrTypes.c_str(), "name", "namespace_scope");
   }
